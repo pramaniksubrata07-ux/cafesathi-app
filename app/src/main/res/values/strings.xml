@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">CafeSathi</string>
+    <string name="privacy_badge">100% Private: Processed locally on device</string>
+    <string name="tab_home">Home (হোম)</string>
+    <string name="tab_resizer">Resizer</string>
+    <string name="tab_passport">Passport</string>
+    <string name="tab_khata">Khata</string>
+</resources>

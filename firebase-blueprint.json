@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Cafe owner profile and shop branding saved for sync and poster generation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "shopName": { "type": "string", "description": "Cyber cafe display name." },
+        "ownerName": { "type": "string", "description": "Owner full name." },
+        "phone": { "type": "string", "description": "Shop contact phone number." },
+        "address": { "type": "string", "description": "Shop address for posters and slips." },
+        "upiNote": { "type": "string", "description": "UPI ID or payment note for posters." },
+        "email": { "type": "string", "description": "Authenticated Google email." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "shopName", "createdAt", "updatedAt"]
+    },
+    "CustomerEntry": {
+      "title": "CustomerEntry",
+      "description": "Customer Khata job ticket with token queue number, payment amounts, doc status, and delivery mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "tokenNo": { "type": "integer", "description": "Daily queue token number." },
+        "name": { "type": "string", "description": "Customer full name." },
+        "phone": { "type": "string", "description": "Customer phone number (10 digits)." },
+        "serviceName": { "type": "string", "description": "Form or service requested." },
+        "serviceCategory": {
+          "type": "string",
+          "enum": ["Exam", "Identity", "Scholarship", "Banking/Tax", "Travel", "Print/Scan", "Other"]
+        },
+        "totalCharge": { "type": "number", "description": "Total charge in INR." },
+        "paidAmount": { "type": "number", "description": "Amount already paid in INR." },
+        "status": { "type": "string", "enum": ["Pending", "Completed"] },
+        "docStatus": { "type": "string", "enum": ["Pending", "Collected"] },
+        "deliveryMode": { "type": "string", "enum": ["Pickup", "WhatsApp PDF"] },
+        "notes": { "type": "string", "description": "Optional ticket note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "tokenNo", "name", "serviceName", "serviceCategory", "totalCharge", "paidAmount", "status", "docStatus", "deliveryMode", "createdAt", "updatedAt"]
+    },
+    "ExpenseEntry": {
+      "title": "ExpenseEntry",
+      "description": "Shop daily expense record for profit calculation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Expense description." },
+        "category": { "type": "string", "description": "Expense category." },
+        "amount": { "type": "number", "description": "Expense amount in INR." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "title", "category", "amount", "createdAt", "updatedAt"]
+    },
+    "ApplicantProfile": {
+      "title": "ApplicantProfile",
+      "description": "Reusable cyber cafe applicant profile for Auto Form Fill vault (stores Aadhaar last 4 / reference note only).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "motherName": { "type": "string" },
+        "dob": { "type": "string" },
+        "gender": { "type": "string" },
+        "category": { "type": "string" },
+        "aadhaarLast4": { "type": "string" },
+        "pan": { "type": "string" },
+        "mobile": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "pin": { "type": "string" },
+        "state": { "type": "string" },
+        "qualification": { "type": "string" },
+        "rollOrRegNo": { "type": "string" },
+        "photoPreset": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "createdAt", "updatedAt"]
+    },
+    "GlobalNotification": {
+      "title": "GlobalNotification",
+      "description": "Non-PII public verified exam/recruitment notification pushed to all CafeSathi operators.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "authority": { "type": "string" },
+        "category": { "type": "string" },
+        "startDate": { "type": "string" },
+        "lastDate": { "type": "string" },
+        "lastDateEpochMs": { "type": "integer" },
+        "vacancyFeeSummary": { "type": "string" },
+        "photoRule": { "type": "string" },
+        "sigRule": { "type": "string" },
+        "requiredDocs": { "type": "array" },
+        "officialUrl": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "authority", "category", "lastDate", "officialUrl"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only shop profile and poster branding settings."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerEntry" },
+      "description": "Owner-only customer khata & queue ticket entries."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseEntry" },
+      "description": "Owner-only daily shop expenses."
+    },
+    "/users/{userId}/applicants/{applicantId}": {
+      "schema": { "$ref": "#/entities/ApplicantProfile" },
+      "description": "Owner-only reusable applicant profiles for Auto Form Fill."
+    },
+    "/global_notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/GlobalNotification" },
+      "description": "Read-only public verified exam/recruitment alerts synced in real time."
+    }
+  }
+}

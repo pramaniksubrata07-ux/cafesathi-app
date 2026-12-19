@@ -1,0 +1,187 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+        data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 100 &&
+        (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 240)) &&
+        (!('upiNote' in data) || (data.upiNote is string && data.upiNote.size() <= 120)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomerEntry(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.tokenNo is int && data.tokenNo >= 1 && data.tokenNo <= 99999 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 120 &&
+        data.serviceCategory is string && data.serviceCategory in ['Exam', 'Identity', 'Scholarship', 'Banking/Tax', 'Travel', 'Print/Scan', 'Other'] &&
+        data.totalCharge is number && data.totalCharge >= 0 && data.totalCharge <= 1000000 &&
+        data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 1000000 &&
+        data.status is string && data.status in ['Pending', 'Completed'] &&
+        data.docStatus is string && data.docStatus in ['Pending', 'Collected'] &&
+        data.deliveryMode is string && data.deliveryMode in ['Pickup', 'WhatsApp PDF'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExpenseEntry(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidApplicantProfile(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        (!('fatherName' in data) || (data.fatherName is string && data.fatherName.size() <= 120)) &&
+        (!('motherName' in data) || (data.motherName is string && data.motherName.size() <= 120)) &&
+        (!('dob' in data) || (data.dob is string && data.dob.size() <= 30)) &&
+        (!('gender' in data) || (data.gender is string && data.gender.size() <= 30)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 40)) &&
+        (!('aadhaarLast4' in data) || (data.aadhaarLast4 is string && data.aadhaarLast4.size() <= 40)) &&
+        (!('pan' in data) || (data.pan is string && data.pan.size() <= 20)) &&
+        (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 20)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('pin' in data) || (data.pin is string && data.pin.size() <= 12)) &&
+        (!('state' in data) || (data.state is string && data.state.size() <= 60)) &&
+        (!('qualification' in data) || (data.qualification is string && data.qualification.size() <= 120)) &&
+        (!('rollOrRegNo' in data) || (data.rollOrRegNo is string && data.rollOrRegNo.size() <= 80)) &&
+        (!('photoPreset' in data) || (data.photoPreset is string && data.photoPreset.size() <= 40)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Owner-isolated user profile & shop branding
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'shopName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'shopName', 'ownerName', 'phone', 'address', 'upiNote', 'email', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'ownerName', 'phone', 'address', 'upiNote', 'email', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Owner-isolated Customer Khata & Token Queue
+      match /customers/{customerId} {
+        allow get: if isValidId(userId) && isValidId(customerId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(customerId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'tokenNo', 'name', 'serviceName', 'serviceCategory', 'totalCharge', 'paidAmount', 'status', 'docStatus', 'deliveryMode', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'tokenNo', 'name', 'phone', 'serviceName', 'serviceCategory', 'totalCharge', 'paidAmount', 'status', 'docStatus', 'deliveryMode', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidCustomerEntry(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(customerId) &&
+          isOwner(userId) &&
+          isValidCustomerEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['tokenNo', 'name', 'phone', 'serviceName', 'serviceCategory', 'totalCharge', 'paidAmount', 'status', 'docStatus', 'deliveryMode', 'notes', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(customerId) && isOwner(userId);
+      }
+
+      // Owner-isolated Daily Expense Ledger
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(expenseId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'title', 'category', 'amount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'category', 'amount', 'createdAt', 'updatedAt']) &&
+          isValidExpenseEntry(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(expenseId) &&
+          isOwner(userId) &&
+          isValidExpenseEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+      }
+
+      // Owner-isolated Auto Form Fill Applicant Vault
+      match /applicants/{applicantId} {
+        allow get: if isValidId(userId) && isValidId(applicantId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(applicantId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'fullName', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'fullName', 'fatherName', 'motherName', 'dob', 'gender', 'category', 'aadhaarLast4', 'pan', 'mobile', 'email', 'address', 'pin', 'state', 'qualification', 'rollOrRegNo', 'photoPreset', 'createdAt', 'updatedAt']) &&
+          isValidApplicantProfile(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(applicantId) &&
+          isOwner(userId) &&
+          isValidApplicantProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'fatherName', 'motherName', 'dob', 'gender', 'category', 'aadhaarLast4', 'pan', 'mobile', 'email', 'address', 'pin', 'state', 'qualification', 'rollOrRegNo', 'photoPreset', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(applicantId) && isOwner(userId);
+      }
+    }
+
+    // Non-PII public verified exam/recruitment notifications (read-only for signed-in operators)
+    match /global_notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+  }
+}
