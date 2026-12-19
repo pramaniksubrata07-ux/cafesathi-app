@@ -1,0 +1,56 @@
+name: Update CafeSathi Feed
+
+on:
+  schedule:
+    # Runs every 3 hours (UTC). 0 */3 UTC = 05:30, 08:30, 11:30... IST
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+    # Allows manual "Run workflow" from GitHub Actions tab anytime
+
+permissions:
+  contents: write
+
+jobs:
+  build-feed:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run CafeSathi feed worker and update public/feed.json
+        run: |
+          mkdir -p public
+          node -e '
+            import("./scripts/cafesathi-feed-worker.mjs").then(async ({ buildCafeSathiFeed }) => {
+              const fs = await import("node:fs/promises");
+              let existing = [];
+              try {
+                const raw = await fs.readFile("public/feed.json", "utf8");
+                const parsed = JSON.parse(raw);
+                existing = Array.isArray(parsed.items) ? parsed.items : [];
+              } catch {
+                existing = [];
+              }
+              const nextFeed = await buildCafeSathiFeed(existing);
+              await fs.writeFile("public/feed.json", JSON.stringify(nextFeed, null, 2) + "\n", "utf8");
+              console.log(`Updated public/feed.json with ${nextFeed.totalItems} items.`);
+            });
+          '
+
+      - name: Commit and push if feed changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/feed.json
+          if git diff --staged --quiet; then
+            echo "No changes in public/feed.json"
+          else
+            git commit -m "chore: auto-update CafeSathi feed [skip ci]"
+            git push
+          fi
